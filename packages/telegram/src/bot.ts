@@ -21,11 +21,9 @@ bot.use(chatFeature);
 
 // Register commands for Telegram autocomplete
 bot.api.setMyCommands([
-  { command: 'today', description: "Today's school schedule" },
-  { command: 'report', description: 'Daily school report (agent)' },
-  { command: 'summary', description: 'Summarize all groups' },
-  { command: 'status', description: 'System status' },
-  { command: 'groups', description: 'List tracked groups' },
+  { command: 'summary', description: 'Günün okul ve ödev özeti' },
+  { command: 'status', description: 'Sistem durumu ve mesaj sayıları' },
+  { command: 'groups', description: 'Takip edilen okul grupları' },
 ]);
 
 // Error handler

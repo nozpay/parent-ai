@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { getIntegration } from '@parent-ai/shared';
 
-export const GEMINI_MODEL = 'gemini-3.7-flash';
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 function getApiKey(): string {
   const integration = getIntegration('gemini');

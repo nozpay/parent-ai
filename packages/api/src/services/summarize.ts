@@ -21,7 +21,6 @@ export async function summarizeGroup(
   endTime: Date,
   options?: SummarizeOptions
 ): Promise<SummaryResult> {
-  // Fetch messages from database (supports both ID and name)
   const { group, messages } = getMessagesByGroup(
     groupIdentifier,
     startTime.getTime(),
@@ -35,7 +34,7 @@ export async function summarizeGroup(
       groupName,
       period: { start: startTime, end: endTime },
       messageCount: 0,
-      summary: `Group not found: ${groupIdentifier}`,
+      summary: `Grup bulunamadı: ${groupIdentifier}`,
       actionItems: [],
       keyTopics: [],
       gaps: [],
@@ -47,37 +46,50 @@ export async function summarizeGroup(
       groupName,
       period: { start: startTime, end: endTime },
       messageCount: 0,
-      summary: 'No messages found in this period.',
+      summary: 'Bu dönemde yeni mesaj bulunmuyor.',
       actionItems: [],
       keyTopics: [],
       gaps: [],
     };
   }
 
-  // Check for connection gaps in this period
   const hoursBack = (Date.now() - startTime.getTime()) / 1000 / 60 / 60;
   const allGaps = getConnectionGaps(Math.ceil(hoursBack));
   const relevantGaps = allGaps.filter(
     g => g.start >= startTime.getTime() && g.end <= endTime.getTime()
   );
 
-  // Format messages for the prompt
   const formattedMessages = formatMessagesForPrompt(messages);
 
-  // Call Claude for summarization
-  const messagesBlock = formattedMessages || '(No new messages in this period)';
+  const messagesBlock = formattedMessages || '(Bu dönemde yeni mesaj yok)';
   const prompt = options?.customPrompt
-    ? `${options.customPrompt}\n\nHere are the messages:\n\n${messagesBlock}`
+    ? `${options.customPrompt}\n\nİşte mesajlar:\n\n${messagesBlock}`
     : buildSummaryPrompt(groupName, formattedMessages, startTime, endTime);
 
   const ai = getGeminiClient();
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: prompt,
-  });
+  let responseText = '';
 
-  // Parse the response
-  const responseText = response.text || '';
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+    });
+    responseText = response.text || '';
+  } catch (err) {
+    console.warn(`[gemini] Model ${GEMINI_MODEL} failed, trying fallback model...`, err instanceof Error ? err.message : String(err));
+    const fallbackModel = GEMINI_MODEL === 'gemini-3.5-flash-lite' ? 'gemini-flash-lite-latest' : 'gemini-3.5-flash-lite';
+    try {
+      const fallbackResponse = await ai.models.generateContent({
+        model: fallbackModel,
+        contents: prompt,
+      });
+      responseText = fallbackResponse.text || '';
+    } catch (fallbackErr) {
+      console.error('[gemini] Fallback model also failed:', fallbackErr);
+      throw fallbackErr;
+    }
+  }
+
   const parsed = parseSummaryResponse(responseText);
 
   return {
@@ -98,7 +110,7 @@ export async function summarizeGroup(
 function formatMessagesForPrompt(messages: Message[]): string {
   return messages
     .map((m) => {
-      const time = new Date(m.timestamp).toLocaleString();
+      const time = new Date(m.timestamp).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
       const sender = m.sender_name || m.sender_id.split('@')[0];
       const content = m.content || `[${m.message_type}]`;
       return `[${time}] ${sender}: ${content}`;
@@ -112,29 +124,30 @@ function buildSummaryPrompt(
   startTime: Date,
   endTime: Date
 ): string {
-  return `You are analyzing WhatsApp group messages from "${groupName}" between ${startTime.toLocaleString()} and ${endTime.toLocaleString()}.
+  return `Sen "${groupName}" adlı okul/sınıf/veli WhatsApp grubunun mesajlarını anne ve babalar için analiz eden akıllı bir asistansın.
+Tarih Aralığı: ${startTime.toLocaleDateString('tr-TR')} - ${endTime.toLocaleDateString('tr-TR')}.
 
-Please provide:
-1. A concise summary of the main discussions and events (2-4 paragraphs)
-2. A list of action items mentioned (tasks assigned, things people said they would do, deadlines)
-3. Key topics/themes discussed
-
-Format your response EXACTLY as follows:
+ÇOK ÖNEMLİ KURALLAR:
+1. ÖZET: Mümkün olduğunca KISA, NET ve ANLAŞILIR olmalıdır (en fazla 1-3 cümle). Teşekkür, günaydın, iyi akşamlar, emoji ve veli sohbetlerini tamamen ele. Yalnızca öğretmenin duyurularını ve önemli gelişmeleri özetle.
+2. ÖDEVLER VE YAPILACAKLAR: Ebeveynin çocuğuna yaptırması gereken her şeyi tek tek, somut olarak listele:
+   - Eğer öğretmen PDF/belge paylaştıysa mutlaka belirt (Örn: "Öğretmen PDF paylaştı, çıktı alınıp sorular çözülecek").
+   - Eğer tahtadan veya kitaptan fotoğraf/görsel paylaşıldıysa mutlaka belirt (Örn: "Tahtadan paylaşılan görseldeki sorular deftere yazılacak").
+   - Varsa sayfa numaraları, kitap adları ve teslim tarihlerini net yaz.
+   - Eğer herhangi bir ödev/görev yoksa Action Items kısmına sadece "Ödev veya görev yok" yaz.
+3. BAŞLIK FORMATI: İngilizce başlıkları aynen koru, içerikleri Türkçe yaz:
 
 ## Summary
-[Your summary here]
+[1-3 cümlelik çok net ve kısa Türkçe özet]
 
 ## Action Items
-- [Action item 1]
-- [Action item 2]
-(or "None identified" if no action items)
+- [Ödev / Görev / PDF / Görsel / Getirilecek eşya]
+(veya: - Ödev veya görev yok)
 
 ## Key Topics
-- [Topic 1]
-- [Topic 2]
+- [Konu 1]
+- [Konu 2]
 
-Here are the messages:
-
+WhatsApp Mesajları:
 ${messages}`;
 }
 
@@ -143,59 +156,56 @@ function parseSummaryResponse(response: string): {
   actionItems: string[];
   keyTopics: string[];
 } {
-  const summaryMatch = response.match(/## Summary\n([\s\S]*?)(?=\n## Action Items|$)/);
-  const actionsMatch = response.match(/## Action Items\n([\s\S]*?)(?=\n## Key Topics|$)/);
-  const topicsMatch = response.match(/## Key Topics\n([\s\S]*?)$/);
+  const summaryMatch = response.match(/(?:##?|\*\*)\s*Summary:?\s*\n([\s\S]*?)(?=\n(?:##?|\*\*)\s*Action Items|$)/i);
+  const actionsMatch = response.match(/(?:##?|\*\*)\s*Action Items:?\s*\n([\s\S]*?)(?=\n(?:##?|\*\*)\s*Key Topics|$)/i);
+  const topicsMatch = response.match(/(?:##?|\*\*)\s*Key Topics:?\s*\n([\s\S]*?)$/i);
 
-  const summary = summaryMatch?.[1]?.trim() || response;
+  const summary = summaryMatch?.[1]?.trim() || response.trim();
+
+  const ignoredActionPhrases = [
+    'ödev veya görev yok',
+    'görev yok',
+    'belirlenen bir görev yok',
+    'none identified',
+    'yok',
+    'ödev yok',
+    'yapılacak bir şey yok'
+  ];
 
   const actionItems = actionsMatch?.[1]
     ?.split('\n')
-    .filter((line) => line.trim().startsWith('-'))
-    .map((line) => line.trim().replace(/^-\s*/, ''))
-    .filter((item) => item.toLowerCase() !== 'none identified') || [];
+    .map((line) => line.trim().replace(/^[-*•]\s*/, ''))
+    .filter((item) => {
+      if (!item || item.startsWith('(')) return false;
+      const lower = item.toLowerCase();
+      return !ignoredActionPhrases.some(phrase => lower.includes(phrase));
+    }) || [];
 
   const keyTopics = topicsMatch?.[1]
     ?.split('\n')
-    .filter((line) => line.trim().startsWith('-'))
-    .map((line) => line.trim().replace(/^-\s*/, '')) || [];
+    .map((line) => line.trim().replace(/^[-*•]\s*/, ''))
+    .filter((line) => line.length > 0 && !line.startsWith('(')) || [];
 
   return { summary, actionItems, keyTopics };
 }
 
 export function formatSummaryForDisplay(result: SummaryResult): string {
   const lines: string[] = [];
-
-  lines.push(`\n${'='.repeat(60)}`);
-  lines.push(`📋 Summary for: ${result.groupName}`);
-  lines.push(`📅 Period: ${result.period.start.toLocaleString()} - ${result.period.end.toLocaleString()}`);
-  lines.push(`💬 Messages analyzed: ${result.messageCount}`);
-  lines.push(`${'='.repeat(60)}\n`);
-
-  if (result.gaps.length > 0) {
-    lines.push(`⚠️  Connection gaps detected (may have missed messages):`);
-    for (const gap of result.gaps) {
-      lines.push(`   - ${gap.start.toLocaleTimeString()} to ${gap.end.toLocaleTimeString()} (${gap.minutes} min)`);
-    }
-    lines.push('');
-  }
-
-  lines.push(`## Summary\n${result.summary}\n`);
+  lines.push(`📋 Grup: ${result.groupName}`);
+  lines.push(`📅 Tarih: ${result.period.start.toLocaleDateString('tr-TR')} - ${result.period.end.toLocaleDateString('tr-TR')}`);
+  lines.push(`💬 Mesaj Sayısı: ${result.messageCount}\n`);
+  lines.push(`📌 Özet:\n${result.summary}\n`);
 
   if (result.actionItems.length > 0) {
-    lines.push(`## Action Items`);
+    lines.push(`✅ Ödevler & Yapılacaklar:`);
     for (const item of result.actionItems) {
-      lines.push(`  ☐ ${item}`);
+      lines.push(`  • ${item}`);
     }
     lines.push('');
   }
 
   if (result.keyTopics.length > 0) {
-    lines.push(`## Key Topics`);
-    for (const topic of result.keyTopics) {
-      lines.push(`  • ${topic}`);
-    }
-    lines.push('');
+    lines.push(`🏷️ Konular: ${result.keyTopics.join(', ')}\n`);
   }
 
   return lines.join('\n');

@@ -9,25 +9,25 @@ statusFeature.command('status', async (ctx) => {
   try {
     const status = await api.getStatus();
     console.log(`[bot] /status: ${status.groupCount} groups, ${status.totalMessages} messages`);
-    let text = `*System Status*\n`;
-    text += `Groups tracked: ${status.groupCount}\n`;
-    text += `Total messages: ${status.totalMessages}\n`;
+    let text = `📊 *Sistem Durumu*\n\n`;
+    text += `👥 Takip Edilen Gruplar: ${status.groupCount}\n`;
+    text += `💬 Toplam Kayıtlı Mesaj: ${status.totalMessages}\n`;
 
     if (status.gaps.length > 0) {
-      text += `\nConnection gaps (last 24h): ${status.gaps.length}\n`;
+      text += `\n⚠️ Bağlantı Kesintileri (Son 24 saat): ${status.gaps.length} adet\n`;
       for (const gap of status.gaps) {
-        const start = new Date(gap.start).toLocaleTimeString();
-        const end = new Date(gap.end).toLocaleTimeString();
-        text += `  ${start} - ${end} (${gap.duration_minutes} min)\n`;
+        const start = new Date(gap.start).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        const end = new Date(gap.end).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        text += `  • ${start} - ${end} (${gap.duration_minutes} dk)\n`;
       }
     } else {
-      text += `\nNo connection gaps in last 24h`;
+      text += `\n🟢 Son 24 saatte bağlantı kesintisi yaşanmadı.`;
     }
 
     await replyFormatted(ctx, text);
   } catch (err) {
     console.error('[bot] /status error:', err);
-    await ctx.reply(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    await ctx.reply(`Hata: ${err instanceof Error ? err.message : String(err)}`);
   }
 });
 
@@ -37,17 +37,17 @@ statusFeature.command('groups', async (ctx) => {
     const data = await api.getGroups();
     console.log(`[bot] /groups: ${data.groups.length} groups`);
     if (data.groups.length === 0) {
-      await ctx.reply('No tracked groups found.');
+      await ctx.reply('Takip edilen herhangi bir grup bulunamadı.');
       return;
     }
 
-    let text = `*Tracked Groups (${data.groups.length})*\n\n`;
+    let text = `🏫 *Takip Edilen Okul Grupları (${data.groups.length})*\n\n`;
     for (const g of data.groups) {
-      text += `${g.name}\n  Messages: ${g.messageCount}\n\n`;
+      text += `• *${g.name}*\n  (Kayıtlı mesaj: ${g.messageCount})\n\n`;
     }
     await replyFormatted(ctx, text);
   } catch (err) {
     console.error('[bot] /groups error:', err);
-    await ctx.reply(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    await ctx.reply(`Hata: ${err instanceof Error ? err.message : String(err)}`);
   }
 });

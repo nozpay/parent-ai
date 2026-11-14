@@ -1,9 +1,9 @@
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
-const TTS_URL = process.env.TTS_URL || 'http://localhost:5050';
-const TTS_API_TOKEN = process.env.TTS_API_TOKEN || '';
-
 export async function sendTelegramAudio(text: string, voice = 'af_heart'): Promise<void> {
+  const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+  const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+  const TTS_URL = process.env.TTS_URL || 'http://localhost:5050';
+  const TTS_API_TOKEN = process.env.TTS_API_TOKEN || '';
+
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     throw new Error('TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set in .env');
   }
@@ -46,8 +46,11 @@ export async function sendTelegramAudio(text: string, voice = 'af_heart'): Promi
 
 export async function sendTelegram(
   text: string,
-  parseMode: 'HTML' | 'Markdown' = 'Markdown'
+  parseMode: 'HTML' | 'Markdown' = 'HTML'
 ): Promise<void> {
+  const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+  const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     throw new Error('TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set in .env');
   }
@@ -67,6 +70,24 @@ export async function sendTelegram(
   if (!res.ok) {
     const body = await res.text();
     console.error(`[telegram] Send failed: ${res.status} ${body}`);
+
+    // If parse error occurred with HTML, retry as plain text so the message is never lost
+    if (parseMode === 'HTML') {
+      console.warn('[telegram] HTML parse failed, retrying as plain text...');
+      const plainText = text.replace(/<[^>]+>/g, '');
+      const retryRes = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: plainText,
+        }),
+      });
+      if (retryRes.ok) {
+        console.log('[telegram] Fallback plain-text message sent successfully');
+        return;
+      }
+    }
     throw new Error(`Telegram API error ${res.status}: ${body}`);
   }
   console.log('[telegram] Message sent successfully');
