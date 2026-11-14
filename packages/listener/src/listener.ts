@@ -1,5 +1,5 @@
-import { WASocket, proto } from '@whiskeysockets/baileys';
-import { saveMessage, saveGroup, isGroupTracked, Message } from '@parent-ai/shared';
+import { WASocket, proto, normalizeMessageContent } from '@whiskeysockets/baileys';
+import { saveMessage, saveGroup, isGroupTracked, Message, getGroups } from '@parent-ai/shared';
 import { isSchedulerChat, handleSchedulerMessage } from './scheduler.js';
 
 interface GroupMetadata {
@@ -10,11 +10,6 @@ interface GroupMetadata {
 
 const groupCache = new Map<string, GroupMetadata>();
 
-// Our own group cache/DB rows are otherwise only populated lazily — when a message
-// actually arrives from a group. Groups with no recent activity keep stale names,
-// and newly-joined groups don't show up at all until their first message. Fetching
-// everything we currently participate in fixes both, and is safe to call anytime
-// (upserts name only, never touches the dashboard's tracked flag).
 export async function syncAllGroups(sock: WASocket): Promise<void> {
   try {
     const groups = await sock.groupFetchAllParticipating();
@@ -34,10 +29,30 @@ export async function syncAllGroups(sock: WASocket): Promise<void> {
   }
 }
 
+export async function requestHistoryForTrackedGroups(sock: WASocket): Promise<void> {
+  const tracked = getGroups().filter((g) => g.tracked);
+  console.log(`📥 Requesting history sync on demand for ${tracked.length} tracked groups...`);
+
+  for (const group of tracked) {
+    try {
+      await sock.sendPeerDataOperationMessage({
+        peerDataOperationRequestType: proto.Message.PeerDataOperationRequestType.HISTORY_SYNC_ON_DEMAND,
+        historySyncOnDemandRequest: {
+          chatJid: group.id,
+          oldestMsgFromMe: false,
+          oldestMsgId: '',
+          oldestMsgTimestampMs: Date.now(),
+          onDemandMsgCount: 50,
+        },
+      });
+      console.log(`📡 History sync requested for: ${group.name} (${group.id})`);
+    } catch (err) {
+      console.warn(`⚠️ Could not request history for ${group.name}:`, err instanceof Error ? err.message : String(err));
+    }
+  }
+}
+
 export function setupMessageListener(sock: WASocket): void {
-  // ev.process() batches every event fired within the same tick into one callback
-  // instead of separate .on() listeners — avoids partial state and is the recommended
-  // pattern for bulk operations like history sync (per baileys.wiki/concepts/events).
   sock.ev.process(async (events) => {
     const groupUpdates = events['groups.update'];
     if (groupUpdates) {
@@ -54,8 +69,6 @@ export function setupMessageListener(sock: WASocket): void {
       }
     }
 
-    // Membership changed (add/remove/promote/demote) — refresh the cached
-    // participant names so they don't go stale.
     const participantsUpdate = events['group-participants.update'];
     if (participantsUpdate) {
       await refreshParticipants(sock, participantsUpdate.id);
@@ -64,11 +77,8 @@ export function setupMessageListener(sock: WASocket): void {
     // Real-time and synced messages
     const upsert = events['messages.upsert'];
     if (upsert) {
-      // type: 'notify' = real-time, 'append' = historical sync
       const isHistorical = upsert.type === 'append';
       for (const msg of upsert.messages) {
-        // The message-scheduler chat is a command channel, not family content —
-        // route it separately instead of storing/tracking it like a normal group.
         if (!isHistorical && isSchedulerChat(msg.key?.remoteJid)) {
           await handleSchedulerMessage(sock, msg);
           continue;
@@ -77,16 +87,16 @@ export function setupMessageListener(sock: WASocket): void {
       }
     }
 
-    // Initial history sync (when device is first linked)
+    // Initial history sync (when device is first linked or history received)
     const history = events['messaging-history.set'];
     if (history) {
-      console.log(`\n📜 Receiving history sync (${history.messages.length} messages, isLatest: ${history.isLatest})...`);
+      console.log(`\n📜 Receiving history sync (${history.messages.length} messages, syncType: ${history.syncType})...`);
       let saved = 0;
       for (const msg of history.messages) {
         const wasNew = await processMessage(sock, msg, true);
         if (wasNew) saved++;
       }
-      console.log(`\n✅ History sync complete: ${saved} new messages saved`);
+      console.log(`\n✅ History sync complete: ${saved} messages saved to database`);
     }
   });
 
@@ -95,7 +105,7 @@ export function setupMessageListener(sock: WASocket): void {
 
 async function refreshParticipants(sock: WASocket, groupId: string): Promise<void> {
   const existing = groupCache.get(groupId);
-  if (!existing) return; // not cached yet — will be populated lazily on first message
+  if (!existing) return;
 
   try {
     const metadata = await sock.groupMetadata(groupId);
@@ -105,7 +115,7 @@ async function refreshParticipants(sock: WASocket, groupId: string): Promise<voi
     }
     groupCache.set(groupId, { ...existing, participants });
   } catch {
-    // best-effort — ignore fetch failures
+    // best-effort
   }
 }
 
@@ -114,7 +124,6 @@ async function processMessage(
   msg: proto.IWebMessageInfo,
   isHistorical: boolean
 ): Promise<boolean> {
-  // Skip if not a group message
   const remoteJid = msg.key?.remoteJid;
   if (!remoteJid || !remoteJid.endsWith('@g.us')) {
     return false;
@@ -128,7 +137,6 @@ async function processMessage(
       const participants = new Map<string, string>();
       for (const p of metadata.participants) {
         if (p.id) {
-          // Use notify name or phone number
           participants.set(p.id, p.id.split('@')[0]);
         }
       }
@@ -139,9 +147,8 @@ async function processMessage(
       };
       groupCache.set(remoteJid, groupMeta);
       saveGroup(remoteJid, metadata.subject);
-    } catch (err) {
-      console.warn(`⚠️ Could not fetch group metadata for ${remoteJid}`);
-      return false;
+    } catch {
+      // Group might not be accessible
     }
   }
 
@@ -150,28 +157,26 @@ async function processMessage(
     return false;
   }
 
-  // Extract message content
+  // Extract message content with normalizeMessageContent
   const content = extractMessageContent(msg);
   const messageType = getMessageType(msg);
 
-  // Skip non-text messages for now (can expand later)
+  // Skip empty messages
   if (!content && messageType === 'unknown') {
     return false;
   }
 
   // Get sender info
   const senderId = msg.key?.participant || msg.key?.remoteJid || 'unknown';
-
-  // Try to get sender name from message pushName, then cache, then phone number
   let senderName = msg.pushName || null;
-  if (!senderName) {
+  if (!senderName && groupMeta) {
     senderName = groupMeta.participants.get(senderId) || senderId.split('@')[0];
-  } else {
-    // Update cache with pushName
+  } else if (!senderName) {
+    senderName = senderId.split('@')[0];
+  } else if (groupMeta) {
     groupMeta.participants.set(senderId, senderName);
   }
 
-  // Build message record
   const messageRecord: Message & { raw_json: string } = {
     id: msg.key?.id || `${Date.now()}-${Math.random()}`,
     group_id: remoteJid,
@@ -183,43 +188,41 @@ async function processMessage(
     raw_json: JSON.stringify(msg),
   };
 
-  // Save to database (upsert handles duplicates)
   const isNew = saveMessage(messageRecord);
 
+  const groupLabel = groupMeta?.subject || remoteJid;
+  const preview = content ? content.substring(0, 60) : `[${messageType}]`;
+
   if (isNew && !isHistorical) {
-    const preview = content ? content.substring(0, 50) : `[${messageType}]`;
-    console.log(`📨 [${groupMeta.subject}] ${senderName}: ${preview}${content && content.length > 50 ? '...' : ''}`);
+    console.log(`📨 [${groupLabel}] ${senderName}: ${preview}${content && content.length > 60 ? '...' : ''}`);
   } else if (isNew && isHistorical) {
-    // Silently log historical syncs
-    process.stdout.write('.');
+    console.log(`📜 [Geçmiş] [${groupLabel}] ${senderName}: ${preview}${content && content.length > 60 ? '...' : ''}`);
   }
 
   return isNew;
 }
 
 function extractMessageContent(msg: proto.IWebMessageInfo): string | null {
-  const m = msg.message;
+  const m = normalizeMessageContent(msg.message);
   if (!m) return null;
 
-  // Handle different message types
   if (m.conversation) return m.conversation;
   if (m.extendedTextMessage?.text) return m.extendedTextMessage.text;
-  if (m.imageMessage?.caption) return `[Image] ${m.imageMessage.caption}`;
+  if (m.imageMessage?.caption) return `[Görsel / Fotoğraf] ${m.imageMessage.caption}`;
+  if (m.imageMessage) return '[Görsel / Fotoğraf paylaşıldı]';
+  if (m.documentMessage?.caption) return `[Belge: ${m.documentMessage.fileName || 'Dosya'}] ${m.documentMessage.caption}`;
+  if (m.documentMessage) return `[Belge: ${m.documentMessage.fileName || 'Dosya'} paylaşıldı]`;
   if (m.videoMessage?.caption) return `[Video] ${m.videoMessage.caption}`;
-  if (m.documentMessage?.caption) return `[Document] ${m.documentMessage.caption}`;
-  if (m.imageMessage) return '[Image]';
   if (m.videoMessage) return '[Video]';
-  if (m.audioMessage) return '[Audio]';
-  if (m.stickerMessage) return '[Sticker]';
-  if (m.documentMessage) return `[Document: ${m.documentMessage.fileName || 'file'}]`;
-  if (m.contactMessage) return `[Contact: ${m.contactMessage.displayName || 'contact'}]`;
-  if (m.locationMessage) return '[Location]';
+  if (m.audioMessage) return '[Ses Kaydı]';
+  if (m.contactMessage) return `[Kişi: ${m.contactMessage.displayName || 'İletişim'}]`;
+  if (m.locationMessage) return '[Konum]';
 
   return null;
 }
 
 function getMessageType(msg: proto.IWebMessageInfo): string {
-  const m = msg.message;
+  const m = normalizeMessageContent(msg.message);
   if (!m) return 'unknown';
 
   if (m.conversation || m.extendedTextMessage) return 'text';

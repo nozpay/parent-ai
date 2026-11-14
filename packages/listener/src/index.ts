@@ -16,15 +16,15 @@ console.log(`
 
 async function main() {
   const { connectToWhatsApp } = await import('./connection.js');
-  const { setupMessageListener, syncAllGroups } = await import('./listener.js');
-  const { startDueMessageSender } = await import('./scheduler.js');
+  const { setupMessageListener, syncAllGroups, requestHistoryForTrackedGroups } = await import('./listener.js');
 
   try {
     await connectToWhatsApp({
-      onConnected: (sock) => {
+      onSocketCreated: (sock) => {
         setupMessageListener(sock);
-        syncAllGroups(sock);
-        startDueMessageSender(sock);
+      },
+      onConnected: async (sock) => {
+        await syncAllGroups(sock);
         console.log('\nReady! Messages from tracked groups will be stored.\n');
       },
       onDisconnected: (reason) => {

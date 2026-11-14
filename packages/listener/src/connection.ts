@@ -17,6 +17,7 @@ const logger = pino({ level: 'silent' });
 const signalLogger = pino({ level: 'error' }); // suppress signal protocol noise
 
 export interface ConnectionCallbacks {
+  onSocketCreated?: (sock: WASocket) => void;
   onConnected?: (sock: WASocket) => void;
   onDisconnected?: (reason: string) => void;
 }
@@ -69,15 +70,15 @@ export async function connectToWhatsApp(callbacks: ConnectionCallbacks): Promise
     version,
     logger,
     markOnlineOnConnect: false,
-    // Defaults to true — pulls full history for every chat, not just tracked groups.
-    // We only care about tracked group messages going forward, so skip the extra
-    // startup time/memory (per baileys.wiki/concepts/socket-config).
-    syncFullHistory: false,
+    // Pull full history on connection
+    syncFullHistory: true,
     auth: {
       creds: state.creds,
       keys: makeCacheableSignalKeyStore(state.keys, signalLogger),
     },
   });
+
+  callbacks.onSocketCreated?.(sock);
 
   // Save credentials when updated
   sock.ev.on('creds.update', saveCreds);
