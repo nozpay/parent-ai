@@ -74,8 +74,17 @@ export async function rangeSummary(params: RangeSummaryParams): Promise<{
   const errors: string[] = [];
   let totalGroupsSummarized = 0;
 
-  const dateStr = startTime.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
-  let fullMessage = `📅 <b>Okul & Ödev Özeti</b> <i>(${dateStr})</i>\n`;
+  const isMultiDay = (endTime.getTime() - startTime.getTime()) > 30 * 60 * 60 * 1000;
+  let headerDate = '';
+  if (isMultiDay) {
+    const startStr = startTime.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+    const endStr = endTime.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+    headerDate = `${startStr} - ${endStr}`;
+  } else {
+    headerDate = endTime.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  }
+
+  let fullMessage = `📅 <b>Okul & Ödev Özeti</b> <i>(${headerDate})</i>\n`;
 
   const ai = getGeminiClient();
 
@@ -167,7 +176,34 @@ ${messagesText}`;
 }
 
 export async function dailySummary() {
-  return rangeSummary({ hoursBack: 24 });
+  const now = new Date();
+  const day = now.getDay(); // 0 = Sunday, 1 = Monday, 6 = Saturday
+
+  // Weekend intelligence:
+  // On Friday evening (after 16:00), Saturday, Sunday, or Monday morning (before 12:00),
+  // look back to Friday 00:00 so weekend homework assigned on Friday is never hidden.
+  let hoursBack = 24;
+  if (day === 0) {
+    // Sunday: cover Friday 00:00 to now (~55-65 hours)
+    const friday = new Date(now);
+    friday.setDate(now.getDate() - 2);
+    friday.setHours(0, 0, 0, 0);
+    hoursBack = Math.ceil((now.getTime() - friday.getTime()) / (1000 * 60 * 60));
+  } else if (day === 6) {
+    // Saturday: cover Friday 00:00 to now (~30-40 hours)
+    const friday = new Date(now);
+    friday.setDate(now.getDate() - 1);
+    friday.setHours(0, 0, 0, 0);
+    hoursBack = Math.ceil((now.getTime() - friday.getTime()) / (1000 * 60 * 60));
+  } else if (day === 1 && now.getHours() < 12) {
+    // Monday morning before school: cover Friday 00:00 to now
+    const friday = new Date(now);
+    friday.setDate(now.getDate() - 3);
+    friday.setHours(0, 0, 0, 0);
+    hoursBack = Math.ceil((now.getTime() - friday.getTime()) / (1000 * 60 * 60));
+  }
+
+  return rangeSummary({ hoursBack });
 }
 
 export async function schoolSummary(opts?: { groupIds?: string[]; promptFile?: string; scheduleFile?: string }) {
