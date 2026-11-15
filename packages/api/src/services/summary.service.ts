@@ -121,39 +121,38 @@ export async function rangeSummary(params: RangeSummaryParams): Promise<{
     childMessages.sort((a, b) => a.time - b.time);
     const messagesText = childMessages.map((m) => `${m.sender_name}: ${m.content}`).join('\n');
 
-    const prompt = `Sen meşgul anne ve babalar için okul mesajlarını özetleyen akıllı bir asistansın.
-Aşağıda ${child.name} (${child.grade}) için okul WhatsApp gruplarından gelen son mesajlar var.
+    const prompt = `Sen meşgul veliler için okul WhatsApp mesajlarını özetleyen akıllı ve dikkatli bir asistansın.
+Aşağıda ${child.name} (${child.grade}) için okul WhatsApp gruplarından gelen son mesajlar yer almaktadır.
 
-Lütfen bunu MOBİL EKRANDA 5 SANİYEDE OKUNACAK ŞEKİLDE ÇOK KISA VE SADE özetle.
+Lütfen bunu MOBİL EKRANDA ÇOK RAHAT VE HIZLI OKUNACAK ŞEKİLDE SADE VE NET özetle.
 Format tam olarak şu 2 satırdan oluşmalıdır:
-• <b>Ödev:</b> [Varsa ders adı, kitap, sayfa, konu ve teslim tarihi. Eğer ödev yoksa sadece "Ödev yok" yaz]
-• <b>Duyuru:</b> [Varsa sınav tarihi, etkinlik, malzeme veya önemli gelişme. Önemli bir şey yoksa sadece "Duyuru yok" yaz]
+• <b>Ödev:</b> [Ders adı, kitap adı, sayfa/ünite numaraları veya konu adı ve kontrol tarihi. Grupta sayfa numarası belirtilmemişse bunu kısaca belirt (örn: sayfa belirtilmemiş). Ödev yoksa sadece "Ödev yok" yaz]
+• <b>Duyuru:</b> [Sınav/deneme tarihi ve saati, yarışma teslim tarihi, etkinlik veya önemli okul duyurusu. İsimleri sadece mesajda varsa yaz, asla kendin isim uydurma. Duyuru yoksa sadece "Duyuru yok" yaz]
 
 ÇOK ÖNEMLİ KURALLAR:
-1. SADECE mesajlarda açıkça yazan gerçek bilgileri kullan. Asla uydurma, tahmin etme.
-2. Veli sohbetlerini, teşekkürleri, günaydın/iyi günler mesajlarını tamamen atla.
-3. Her madde tek ve akıcı bir cümle olsun.
-4. Çıktıda başka hiçbir başlık veya açıklama verme, doğrudan maddeleri yaz.
+1. SADECE mesajlarda açıkça yazan gerçek bilgileri kullan. Asla uydurma, tahmin etme, isim üretme.
+2. Veli sohbetlerini, teşekkürleri, günaydın mesajlarını tamamen atla.
+3. Ödev varsa mutlaka hangi ders, hangi kitap, hangi sayfa veya hangi fasikül/konu olduğunu açıkça belirt.
+4. Çıktıda başka hiçbir başlık veya açıklama verme, doğrudan bu 2 maddeyi yaz.
 
 Mesajlar:
 ${messagesText}`;
 
     try {
       let responseText = '';
-      try {
-        const res = await ai.models.generateContent({
-          model: GEMINI_MODEL,
-          contents: prompt,
-        });
-        responseText = res.text?.trim() || '';
-      } catch (geminiErr) {
-        console.warn(`[gemini] Error with ${GEMINI_MODEL}, trying fallback...`, geminiErr);
-        const fallback = GEMINI_MODEL === 'gemini-3.5-flash-lite' ? 'gemini-flash-lite-latest' : 'gemini-3.5-flash-lite';
-        const res = await ai.models.generateContent({
-          model: fallback,
-          contents: prompt,
-        });
-        responseText = res.text?.trim() || '';
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const res = await ai.models.generateContent({
+            model: GEMINI_MODEL,
+            contents: prompt,
+          });
+          responseText = res.text?.trim() || '';
+          if (responseText) break;
+        } catch (geminiErr) {
+          console.warn(`[gemini] ${child.name} attempt ${attempt} failed:`, geminiErr);
+          if (attempt === 3) throw geminiErr;
+          await new Promise((r) => setTimeout(r, 1500 * attempt));
+        }
       }
 
       // Format response text cleanly for Telegram HTML
