@@ -110,7 +110,7 @@ export async function rangeSummary(params: RangeSummaryParams): Promise<{
       }
     }
 
-    fullMessage += `\n${child.emoji} <b>${child.name} (${child.grade})</b>\n`;
+    fullMessage += `\n━━━━━━━━━━━━━━━━━━━━\n${child.emoji} <b>${child.name} (${child.grade})</b>\n`;
 
     if (childMessages.length === 0) {
       fullMessage += `• <i>Yeni bir ödev veya duyuru yok.</i>\n`;
@@ -121,19 +121,25 @@ export async function rangeSummary(params: RangeSummaryParams): Promise<{
     childMessages.sort((a, b) => a.time - b.time);
     const messagesText = childMessages.map((m) => `${m.sender_name}: ${m.content}`).join('\n');
 
-    const prompt = `Sen meşgul veliler için okul WhatsApp mesajlarını özetleyen akıllı ve dikkatli bir asistansın.
-Aşağıda ${child.name} (${child.grade}) için okul WhatsApp gruplarından gelen son mesajlar yer almaktadır.
+    const prompt = `Sen veliler için okul WhatsApp mesajlarını mobilde çok hızlı okunacak şekilde derli toplu özetleyen akıllı bir asistansın.
+Aşağıda ${child.name} (${child.grade}) için okul gruplarından gelen son mesajlar var.
 
-Lütfen bunu MOBİL EKRANDA ÇOK RAHAT VE HIZLI OKUNACAK ŞEKİLDE SADE VE NET özetle.
-Format tam olarak şu 2 satırdan oluşmalıdır:
-• <b>Ödev:</b> [Ders adı, yapılacak somut görev, kitap/fasikül adı, sayfa/ünite numaraları ve kontrol tarihi. Eğer öğretmen grupta bir PDF, çalışma kağıdı veya tahta görseli paylaşmışsa mutlaka buna referans ver (örn: "Grupta paylaşılan fotoğraftaki/görseldeki konu anlatımı deftere yazılacak", "Öğretmenin paylaştığı PDF çözülecek" gibi). Grupta sayfa bilgisi belirtilmemişse bunu parantez içinde belirt. Ödev yoksa sadece "Ödev yok" yaz]
-• <b>Duyuru:</b> [Sınav/deneme tarihi ve saati, yarışma teslim tarihi, etkinlik veya malzeme duyurusu. İsimleri sadece mesajda varsa yaz, asla kendin isim uydurma. Duyuru yoksa sadece "Duyuru yok" yaz]
+Lütfen bunu MOBİL EKRANDA GÖZÜ YORMAYACAK, ÇOK DERLİ TOPLU VE BİTE-SIZED (kısa ve net maddeler) olarak özetle.
+
+Format tam olarak şu yapıda olmalıdır:
+📝 <b>Ödevler:</b>
+• <b>[Ders Adı]:</b> [Görev, sayfa/fasikül veya paylaşılan görsel/PDF referansı - tek kısa satır]
+(Aynı derse ait birden fazla görev varsa alt alta "• <b>[Ders]:</b> ..." veya 1-2 akıcı maddede topla. Her satıra gereksiz tekrarlar yazma. Ödev yoksa sadece "• Ödev yok" yaz.)
+
+📢 <b>Duyuru:</b>
+• [Sınav, yarışma, teslim tarihi veya önemli okul bilgisi - tek kısa satır]
+(Duyuru yoksa sadece "• Duyuru yok" yaz.)
 
 ÇOK ÖNEMLİ KURALLAR:
-1. SADECE mesajlarda açıkça yazan gerçek bilgileri kullan. Asla uydurma, tahmin etme, isim üretme.
-2. Veli sohbetlerini, teşekkürleri, günaydın mesajlarını tamamen atla.
-3. Ne yapılacağını çok net ve somut anlat: Kitap/fasikül adı, sayfa numarası ve paylaşılan görsel/PDF/belge referansını mutlaka belirt.
-4. Çıktıda başka hiçbir başlık veya açıklama verme, doğrudan bu 2 maddeyi yaz.
+1. SADECE mesajlardaki gerçek bilgileri kullan. Asla uydurma.
+2. Uzun paragraflar yazma; her madde en fazla 1-2 satırlık, telefonda tek bakışta anlaşılacak netlikte olsun.
+3. Varsa sayfa/kitap/fasikül veya paylaşılan tahta fotoğrafı/PDF referansını net belirt.
+4. Başka hiçbir başlık veya selamlama yazma, doğrudan yukarıdaki şablonu ver.
 
 Mesajlar:
 ${messagesText}`;
