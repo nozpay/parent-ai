@@ -126,13 +126,13 @@ Aşağıda ${child.name} (${child.grade}) için okul WhatsApp gruplarından gele
 
 Lütfen bunu MOBİL EKRANDA ÇOK RAHAT VE HIZLI OKUNACAK ŞEKİLDE SADE VE NET özetle.
 Format tam olarak şu 2 satırdan oluşmalıdır:
-• <b>Ödev:</b> [Ders adı, kitap adı, sayfa/ünite numaraları veya konu adı ve kontrol tarihi. Grupta sayfa numarası belirtilmemişse bunu kısaca belirt (örn: sayfa belirtilmemiş). Ödev yoksa sadece "Ödev yok" yaz]
-• <b>Duyuru:</b> [Sınav/deneme tarihi ve saati, yarışma teslim tarihi, etkinlik veya önemli okul duyurusu. İsimleri sadece mesajda varsa yaz, asla kendin isim uydurma. Duyuru yoksa sadece "Duyuru yok" yaz]
+• <b>Ödev:</b> [Ders adı, yapılacak somut görev, kitap/fasikül adı, sayfa/ünite numaraları ve kontrol tarihi. Eğer öğretmen grupta bir PDF, çalışma kağıdı veya tahta görseli paylaşmışsa mutlaka buna referans ver (örn: "Grupta paylaşılan fotoğraftaki/görseldeki konu anlatımı deftere yazılacak", "Öğretmenin paylaştığı PDF çözülecek" gibi). Grupta sayfa bilgisi belirtilmemişse bunu parantez içinde belirt. Ödev yoksa sadece "Ödev yok" yaz]
+• <b>Duyuru:</b> [Sınav/deneme tarihi ve saati, yarışma teslim tarihi, etkinlik veya malzeme duyurusu. İsimleri sadece mesajda varsa yaz, asla kendin isim uydurma. Duyuru yoksa sadece "Duyuru yok" yaz]
 
 ÇOK ÖNEMLİ KURALLAR:
 1. SADECE mesajlarda açıkça yazan gerçek bilgileri kullan. Asla uydurma, tahmin etme, isim üretme.
 2. Veli sohbetlerini, teşekkürleri, günaydın mesajlarını tamamen atla.
-3. Ödev varsa mutlaka hangi ders, hangi kitap, hangi sayfa veya hangi fasikül/konu olduğunu açıkça belirt.
+3. Ne yapılacağını çok net ve somut anlat: Kitap/fasikül adı, sayfa numarası ve paylaşılan görsel/PDF/belge referansını mutlaka belirt.
 4. Çıktıda başka hiçbir başlık veya açıklama verme, doğrudan bu 2 maddeyi yaz.
 
 Mesajlar:
