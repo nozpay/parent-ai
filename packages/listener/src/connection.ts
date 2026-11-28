@@ -70,7 +70,7 @@ export async function connectToWhatsApp(callbacks: ConnectionCallbacks): Promise
     version,
     logger,
     markOnlineOnConnect: false,
-    syncFullHistory: false,
+    syncFullHistory: true,
     auth: {
       creds: state.creds,
       keys: makeCacheableSignalKeyStore(state.keys, signalLogger),

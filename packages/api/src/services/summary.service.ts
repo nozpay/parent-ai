@@ -110,7 +110,7 @@ export async function rangeSummary(params: RangeSummaryParams): Promise<{
       }
     }
 
-    fullMessage += `\n━━━━━━━━━━━━━━━━━━━━\n${child.emoji} <b>${child.name} (${child.grade})</b>\n`;
+    fullMessage += `\n${child.emoji} <b>${child.name} (${child.grade})</b>\n`;
 
     if (childMessages.length === 0) {
       fullMessage += `• <i>Yeni bir ödev veya duyuru yok.</i>\n`;
