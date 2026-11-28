@@ -59,8 +59,6 @@ async function main() {
         currentSock = sock;
         await syncAllGroups(sock);
         console.log('\nReady! Messages from tracked groups will be stored.\n');
-        // Request history for tracked groups on connect
-        await requestHistoryForTrackedGroups(sock);
       },
       onDisconnected: (reason) => {
         currentSock = null;

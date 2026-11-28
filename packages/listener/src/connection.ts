@@ -117,16 +117,12 @@ export async function connectToWhatsApp(callbacks: ConnectionCallbacks): Promise
         return;
       }
 
-      // Reconnect with exponential backoff
-      if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-        reconnectAttempts++;
-        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 60000);
-        console.log(`🔄 Reconnecting in ${delay / 1000}s (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`);
-        setTimeout(() => connectToWhatsApp(callbacks), delay);
-      } else {
-        console.error('💀 Max reconnection attempts reached. Exiting.');
-        process.exit(1);
-      }
+      // Reconnect indefinitely with capped exponential backoff (max 60s)
+      // so temporary Wi-Fi drops overnight never kill the 24/7 listener.
+      reconnectAttempts++;
+      const delay = Math.min(1000 * Math.pow(2, Math.min(reconnectAttempts, 6)), 60000);
+      console.log(`🔄 Reconnecting in ${delay / 1000}s (attempt ${reconnectAttempts})...`);
+      setTimeout(() => connectToWhatsApp(callbacks), delay);
     }
 
     if (connection === 'open') {
