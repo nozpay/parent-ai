@@ -127,25 +127,31 @@ function buildSummaryPrompt(
   return `Sen "${groupName}" adlı okul/sınıf/veli WhatsApp grubunun mesajlarını anne ve babalar için analiz eden akıllı bir asistansın.
 Tarih Aralığı: ${startTime.toLocaleDateString('tr-TR')} - ${endTime.toLocaleDateString('tr-TR')}.
 
-ÇOK ÖNEMLİ KURALLAR:
-1. ÖZET: Mümkün olduğunca KISA, NET ve ANLAŞILIR olmalıdır (en fazla 1-3 cümle). Teşekkür, günaydın, iyi akşamlar, emoji ve veli sohbetlerini tamamen ele. Yalnızca öğretmenin duyurularını ve önemli gelişmeleri özetle.
-2. ÖDEVLER VE YAPILACAKLAR: Ebeveynin çocuğuna yaptırması gereken her şeyi tek tek, somut olarak listele:
-   - Eğer öğretmen PDF/belge paylaştıysa mutlaka belirt (Örn: "Öğretmen PDF paylaştı, çıktı alınıp sorular çözülecek").
-   - Eğer tahtadan veya kitaptan fotoğraf/görsel paylaşıldıysa mutlaka belirt (Örn: "Tahtadan paylaşılan görseldeki sorular deftere yazılacak").
-   - Varsa sayfa numaraları, kitap adları ve teslim tarihlerini net yaz.
-   - Eğer herhangi bir ödev/görev yoksa Action Items kısmına sadece "Ödev veya görev yok" yaz.
-3. BAŞLIK FORMATI: İngilizce başlıkları aynen koru, içerikleri Türkçe yaz:
+SIFIR HALÜSİNASYON VE GERÇEKLİK KURALI (EN KRİTİK KURAL):
+- YALNIZCA VE YALNIZCA aşağıdaki "WhatsApp Mesajları" bölümünde AÇIKÇA YAZAN gerçek bilgileri kullan.
+- Mesajlarda geçmeyen hiçbir ödevi, dersi, sınavı, konuyu, sayfa numarasını veya materyali ASLA UYDURMA, TAHMİN ETME VEYA GENELLEME YAPMA!
+- Mesajlarda öğretmen ödev vermediyse veya görev belirtilmediyse Action Items kısmına KESİNLİKLE "Ödev veya görev yok" yaz.
+- Mesajlar sadece velilerin tebrik, günaydın, teşekkür mesajlarından ibaretse Summary kısmına "Grupta önemli bir duyuru veya ders bilgisi paylaşılmadı." yaz.
+
+FORMAT KURALLARI:
+1. ÖZET: Çok kısa ve net (en fazla 1-3 cümle). Sadece öğretmenin yazdığı gerçek duyuruları aktar.
+2. ÖDEVLER VE YAPILACAKLAR:
+   - Sadece mesajlarda öğretmenin açıkça verdiği gerçek ödevleri yaz.
+   - Öğretmen somut olarak PDF/dosya paylaştıysa dosya adını ve ne yapılacağını belirt.
+   - Tahtadan veya kitaptan görsel paylaşıldıysa ve öğretmen soru çözüleceğini yazdıysa belirt.
+   - Sayfa numarası veya kitap adı mesajda açıkça yazıyorsa belirt.
+   - Görev yoksa sadece "Ödev veya görev yok" yaz.
+3. BAŞLIK FORMATI: İngilizce başlıkları koru, içeriği Türkçe yaz:
 
 ## Summary
-[1-3 cümlelik çok net ve kısa Türkçe özet]
+[Kısa ve sadece gerçek mesajlara dayalı Türkçe özet]
 
 ## Action Items
-- [Ödev / Görev / PDF / Görsel / Getirilecek eşya]
+- [Mesajda açıkça yazan gerçek ödev/görev]
 (veya: - Ödev veya görev yok)
 
 ## Key Topics
-- [Konu 1]
-- [Konu 2]
+- [Mesajlarda gerçekten konuşulan ana konu]
 
 WhatsApp Mesajları:
 ${messages}`;

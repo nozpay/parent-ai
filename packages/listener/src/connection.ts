@@ -8,7 +8,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import { Boom } from '@hapi/boom';
 import pino from 'pino';
-import { mkdirSync } from 'fs';
+import { mkdirSync, writeFileSync } from 'fs';
 import qrcode from 'qrcode-terminal';
 import { logConnectionEvent } from '@parent-ai/shared';
 
@@ -87,6 +87,7 @@ export async function connectToWhatsApp(callbacks: ConnectionCallbacks): Promise
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
+      writeFileSync('./latest_qr.txt', qr);
       console.log('\n📱 Scan the QR code below with WhatsApp to link this device:\n');
       qrcode.generate(qr, { small: true });
     }
