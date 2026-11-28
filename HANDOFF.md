@@ -39,13 +39,13 @@
   - `HANDOFF.md` (this file)
 
 ### Runtime & WhatsApp Auth State
-- **Why no messages were captured between Nov 15 and Nov 28:**
-  1. Android/MIUI killed Termux processes and the old `MAX_RECONNECT_ATTEMPTS = 10` caused `process.exit(1)` after Wi-Fi drops.
-  2. Signal encryption keys in `auth_state/` desynchronized (`Session error: Error: Bad MAC` & `badSession` disconnects), causing incoming group messages to fail decryption silently.
-- **Current status:**
-  - The old corrupted `auth_state/` on the phone was **deleted**.
-  - The listener is currently waiting for a **fresh WhatsApp QR scan** (Linked Devices on primary phone).
-  - Once a fresh QR code is scanned (either on the phone or on the new remote server), `syncFullHistory: true` will automatically pull the last 2–4 weeks of missed school messages (`INITIAL_BOOTSTRAP` / `RECENT`) and establish clean, `Bad MAC`-free encryption keys.
+- **Runtime Device:** Stays on the **Xiaomi Mi 9T (`davinci`)** running Termux over Wi-Fi (`192.168.1.2:8022`). Only the Antigravity development workspace is moving to the GitHub remote repo.
+- **Current status (VERIFIED WORKING as of 2026-11-28 14:48):**
+  - Old corrupted `auth_state/` was deleted and **re-linked cleanly with a fresh WhatsApp QR code**.
+  - History sync completed cleanly: **4,820 total messages** in `data/messages.db` (including 25 messages from Nov 27 and 7 messages from Nov 28).
+  - Zero `Bad MAC` / `badSession` errors.
+  - All 4 tmux services (`api`, `listener`, `telegram`, `cron`) are running on the phone (`~/parent-ai/start.sh` and `~/.termux/boot/start-services.sh` updated).
+  - `POST /summary/daily` verified (`4 groups summarized, 0 errors`) and delivered cleanly to Telegram without wrapping divider lines.
 
 ---
 
